@@ -64,6 +64,14 @@ async function getWikiSummary(topic) {
 async function getBotReply(message) {
   const lower = message.toLowerCase().trim();
 
+  // Built-in greetings and goodbyes
+  if (/\b(hi|hello|hey|greetings)\b/.test(lower)) {
+    return 'Hey there! Ask me for the time, date, weather, or any question.';
+  }
+  if (/\b(bye|goodbye|see ya|see you)\b/.test(lower)) {
+    return 'Goodbye! Come whisper to the lantern anytime.';
+  }
+
   // Time
   if (/\b(time|what time)\b/.test(lower)) {
     return `It's ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}.`;
