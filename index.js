@@ -86,7 +86,9 @@ async function getBotReply(message) {
   return 'I can tell you the time, the date, the weather in a city, or facts. Try "who is Alan Turing".';
 }
 
-app.get('/', (req, res) => res.redirect('/index.html'));
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'views', 'index.html'));
+});
 
 app.post('/api/chat', async (req, res) => {
   const message = req.body?.message;
