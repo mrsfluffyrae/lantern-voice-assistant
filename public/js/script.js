@@ -7,6 +7,34 @@ const sendBtn = textForm.querySelector('button');
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 const recognition = Recognition ? new Recognition() : null;
 let listening = false, busy = false, discard = false, heard = '';
+let selectedVoice = null;
+
+function pickBestVoice() {
+  const voices = window.speechSynthesis.getVoices();
+  if (!voices.length) return null;
+
+  // Prefer natural/neural British English voices (JARVIS vibe), then any UK male/English voice
+  const preferences = [
+    /Google UK English Male/i,
+    /Microsoft Ryan Online/i,
+    /Microsoft George/i,
+    /Daniel/i,
+    /en-GB/i,
+    /Google US English/i,
+    /en-/i,
+  ];
+
+  for (const pattern of preferences) {
+    const match = voices.find((v) => pattern.test(v.name) || pattern.test(v.lang));
+    if (match) return match;
+  }
+  return voices[0];
+}
+
+// Chrome/Brave load voices asynchronously
+window.speechSynthesis.onvoiceschanged = () => {
+  selectedVoice = pickBestVoice();
+};
 
 function setListening(on) {
   listening = on;
@@ -24,7 +52,19 @@ function setBusy(on) {
 function speak(text) {
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'en-US';
+
+  if (!selectedVoice) selectedVoice = pickBestVoice();
+  if (selectedVoice) {
+    u.voice = selectedVoice;
+    u.lang = selectedVoice.lang;
+  } else {
+    u.lang = 'en-GB';
+  }
+
+  // Slightly deeper & steadier pace for a calm, JARVIS-like delivery
+  u.rate = 0.96;
+  u.pitch = 0.9;
+
   u.onstart = () => {
     statusText.textContent = 'Speaking';
     orb.classList.add('listening');
