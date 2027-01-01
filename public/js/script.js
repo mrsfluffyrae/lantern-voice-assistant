@@ -1,5 +1,3 @@
-import { KokoroTTS } from 'https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js';
-
 const $ = (id) => document.getElementById(id);
 const talkBtn = $('talk-btn'), btnLabel = $('btn-label'), statusText = $('status-text');
 const orb = $('voice-orb'), userText = $('user-text'), botText = $('bot-text');
@@ -20,8 +18,9 @@ async function initKokoro() {
   if (kokoro || kokoroLoading) return;
   kokoroLoading = true;
   try {
+    const { KokoroTTS } = await import('https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js');
     kokoro = await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', {
-      dtype: 'q8', // ~92 MB download, cached by the browser after first load
+      dtype: 'q8',
       device: 'wasm',
     });
     console.log('Kokoro TTS ready (bm_george).');
