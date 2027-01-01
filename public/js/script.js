@@ -13,7 +13,6 @@ function pickBestVoice() {
   const voices = window.speechSynthesis.getVoices();
   if (!voices.length) return null;
 
-  // Prefer natural/neural British English voices (JARVIS vibe), then any UK male/English voice
   const preferences = [
     /Google UK English Male/i,
     /Microsoft Ryan Online/i,
@@ -31,7 +30,6 @@ function pickBestVoice() {
   return voices[0];
 }
 
-// Chrome/Brave load voices asynchronously
 window.speechSynthesis.onvoiceschanged = () => {
   selectedVoice = pickBestVoice();
 };
@@ -51,29 +49,35 @@ function setBusy(on) {
 
 function speak(text) {
   window.speechSynthesis.cancel();
+  window.speechSynthesis.resume();
+
   const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'en-GB';
+  u.rate = 0.91;
+  u.pitch = 0.9;
 
   if (!selectedVoice) selectedVoice = pickBestVoice();
   if (selectedVoice) {
     u.voice = selectedVoice;
     u.lang = selectedVoice.lang;
-  } else {
-    u.lang = 'en-GB';
   }
-
-  // Slightly deeper & steadier pace for a calm, JARVIS-like delivery
-  u.rate = 0.96;
-  u.pitch = 0.9;
 
   u.onstart = () => {
     statusText.textContent = 'Speaking';
     orb.classList.add('listening');
   };
-  u.onend = u.onerror = () => {
+  u.onend = () => {
     if (listening || busy) return;
     statusText.textContent = 'Ready';
     orb.classList.remove('listening');
   };
+  u.onerror = (e) => {
+    console.error('Speech error:', e.error);
+    if (listening || busy) return;
+    statusText.textContent = 'Ready';
+    orb.classList.remove('listening');
+  };
+
   window.speechSynthesis.speak(u);
 }
 
@@ -94,7 +98,7 @@ async function send(message) {
     });
     reply = (await res.json()).reply;
   } catch {
-    reply = "I couldn't reach the server. Please try again.";
+    reply = 'I am unable to establish contact with the server at present, sir.';
   }
 
   setBusy(false);
@@ -118,14 +122,14 @@ textForm.addEventListener('submit', (e) => {
 
 if (!recognition) {
   talkBtn.disabled = true;
-  botText.textContent = "Voice input isn't supported here. You can still type.";
+  botText.textContent = 'Voice input is unavailable in this browser, sir. Typing remains operational.';
 } else {
-  recognition.lang = 'en-US';
+  recognition.lang = 'en-GB';
   recognition.continuous = true;
   recognition.interimResults = true;
 
   talkBtn.addEventListener('click', () => {
-    if (listening) return recognition.stop(); // 'end' does the sending
+    if (listening) return recognition.stop();
     window.speechSynthesis.cancel();
     heard = '';
     discard = false;
@@ -149,8 +153,8 @@ if (!recognition) {
     discard = true;
     statusText.textContent = 'Mic error';
     botText.textContent = e.error === 'network'
-      ? 'Voice needs Chrome here. You can type instead.'
-      : `Mic problem (${e.error}). You can type instead.`;
+      ? 'Voice recognition requires Google Chrome in this environment, sir. Typing remains operational.'
+      : `Microphone fault detected (${e.error}), sir. Typing remains operational.`;
   });
 
   recognition.addEventListener('end', () => {
@@ -159,7 +163,7 @@ if (!recognition) {
     if (heard) send(heard);
     else {
       statusText.textContent = 'Ready';
-      userText.textContent = 'No speech detected. Try again.';
+      userText.textContent = 'No speech detected. Do try again, sir.';
     }
   });
 }
