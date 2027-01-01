@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lantern Voice Assistant</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="moon-backdrop"></div>
+  <div class="lattice-top"></div>
+  <main class="app-container">
+    <header class="top-bar">
+      <div class="brand-mark"><span></span><span></span><span></span></div>
+      <div class="status-pill" id="status-text" role="status">Ready</div>
+    </header>
+    <section class="lantern-section">
+      <div class="lantern-wrapper" id="voice-orb" aria-hidden="true">
+        <div class="lantern-cord"></div>
+        <div class="lantern-cap"></div>
+        <div class="lantern-body">
+          <div class="rib"></div><div class="rib"></div><div class="rib"></div>
+        </div>
+        <div class="lantern-cap"></div>
+        <div class="lantern-tassel"><span></span><span></span><span></span><span></span><span></span></div>
+      </div>
+      <h1 class="headline">Whisper to the lantern</h1>
+      <p class="subtext">Tap below to speak or type your message.</p>
+    </section>
+    <section class="chat-cards">
+      <div class="card">
+        <span class="card-label">You</span>
+        <p class="card-text" id="user-text">Waiting for your voice...</p>
+      </div>
+      <div class="card card-accent">
+        <span class="card-label">Assistant</span>
+        <p class="card-text" id="bot-text" aria-live="polite">Say hello to start a conversation.</p>
+      </div>
+    </section>
+    <footer class="controls">
+      <form id="text-form" class="text-form">
+        <input type="text" id="text-input" placeholder="Or type a message..." aria-label="Type a message" maxlength="500" autocomplete="off" />
+        <button type="submit" class="send-btn">Send</button>
+      </form>
+      <button id="talk-btn" class="talk-btn">
+        <span class="btn-dot"></span>
+        <span id="btn-label">Tap to Talk</span>
+      </button>
+    </footer>
+  </main>
+  <script src="/js/script.js"></script>
+</body>
+</html>
