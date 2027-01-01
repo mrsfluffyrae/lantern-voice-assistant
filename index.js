@@ -1,89 +1,99 @@
 const express = require('express');
 const path = require('path');
-const app = express();
 
-app.use((req, res, next) => {
-  res.set('Content-Security-Policy', "default-src 'self'");
-  res.set('X-Content-Type-Options', 'nosniff');
-  next();
-});
-app.use(express.json({ limit: '10kb' }));
+const app = express();
+app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-async function fetchJson(url, options = {}, ms = 8000) {
-  const res = await fetch(url, { ...options, signal: AbortSignal.timeout(ms) });
-  if (!res.ok) throw new Error(`HTTP ${res.status} from ${new URL(url).host}`);
-  return res.json();
-}
-
-async function getWeather(city) {
-  const geo = await fetchJson(
-    `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1`
-  );
-  const place = geo.results?.[0];
-  if (!place) return `I couldn't find a city called ${city}.`;
-
-  const data = await fetchJson(
-    `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m`
-  );
-  const c = data.current;
-  if (!c) throw new Error('No current weather in response');
-  return `In ${place.name}, ${place.country}, it is ${c.temperature_2m} degrees Celsius, humidity ${c.relative_humidity_2m} percent, wind ${c.wind_speed_10m} kilometres per hour.`;
-}
-
-async function getWikiSummary(topic) {
-  const data = await fetchJson(
-    `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(topic)}`,
-    { headers: { 'User-Agent': 'LanternAssistant/1.0 (https://github.com/mrsfluffyrae)' } }
-  );
-  return data.type === 'disambiguation' ? null : data.extract;
-}
-
-function getLocalReply(message) {
-  const text = message.toLowerCase();
-  const now = new Date();
-  const zone = { timeZone: 'Africa/Nairobi' }; // Vercel servers run on UTC
-
-  if (/^(hi|hello|hey)\b/.test(text)) return 'Hello! How can I help you?';
-  if (/\bwho are you\b/.test(text)) return 'I am your lantern voice assistant.';
-  if (/\btime\b/.test(text) && /\b(what|tell)\b/.test(text)) {
-    return `It is ${now.toLocaleTimeString('en-KE', { ...zone, hour: '2-digit', minute: '2-digit' })} in Nairobi.`;
-  }
-  if (/\b(date|what day)\b/.test(text)) {
-    return `Today is ${now.toLocaleDateString('en-KE', { ...zone, weekday: 'long', day: 'numeric', month: 'long' })}.`;
+async function askPollinations(prompt) {
+  try {
+    const res = await fetch(
+      `https://text.pollinations.ai/${encodeURIComponent(prompt)}`,
+      { signal: AbortSignal.timeout(25000) }
+    );
+    if (res.ok) {
+      const text = (await res.text()).trim();
+      if (text) return text;
+    }
+  } catch (err) {
+    console.error('Pollinations error:', err.message);
   }
   return null;
 }
 
+async function getWeather(city) {
+  try {
+    const geoRes = await fetch(
+      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=en&format=json`
+    );
+    const geo = await geoRes.json();
+    if (!geo.results || !geo.results.length) {
+      return `I couldn't find a city named ${city}.`;
+    }
+    const { latitude, longitude, name, country } = geo.results[0];
+    const wRes = await fetch(
+      `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m`
+    );
+    const w = await wRes.json();
+    const cur = w.current;
+    return `In ${name}, ${country}, it's currently ${cur.temperature_2m}°C with ${cur.relative_humidity_2m}% humidity and wind at ${cur.wind_speed_10m} km/h.`;
+  } catch (err) {
+    console.error('Weather error:', err.message);
+    return `I couldn't fetch the weather for ${city} right now.`;
+  }
+}
+
+async function getWikiSummary(topic) {
+  try {
+    const res = await fetch(
+      `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(topic.trim())}`,
+      { headers: { 'User-Agent': 'LanternVoiceAssistant/1.0 (educational project)' } }
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (data.type === 'standard' && data.extract) {
+      return data.extract.split('. ').slice(0, 2).join('. ') + '.';
+    }
+    return null;
+  } catch (err) {
+    console.error('Wikipedia error:', err.message);
+    return null;
+  }
+}
+
 async function getBotReply(message) {
-  const weather = message.match(/\bweather\b.*?\b(?:in|for|at)\s+(.+)/i);
-  if (weather) {
-    const city = weather[1]
-      .replace(/[?.!]+$/, '')
-      .replace(/\s+(right now|today|now|please)$/i, '');
-    try {
-      return await getWeather(city);
-    } catch (err) {
-      console.error('Weather:', err.message);
-      return "I can't reach the weather service right now.";
-    }
+  const lower = message.toLowerCase().trim();
+
+  // Time
+  if (/\b(time|what time)\b/.test(lower)) {
+    return `It's ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}.`;
   }
 
-  const local = getLocalReply(message);
-  if (local) return local;
-
-  const wiki = message.match(/^(?:tell me about|who is|who was|what is|what are|wikipedia)\s+(?:an? |the )?(.+?)[?.!]*$/i);
-  if (wiki) {
-    try {
-      const summary = await getWikiSummary(wiki[1]);
-      if (summary) return summary;
-    } catch (err) {
-      console.error('Wikipedia:', err.message);
-    }
-    return `I couldn't find anything about ${wiki[1]}.`;
+  // Date
+  if (/\b(date|today|what day)\b/.test(lower)) {
+    return `Today is ${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}.`;
   }
 
-  return 'I can tell you the time, the date, the weather in a city, or facts. Try "who is Alan Turing".';
+  // Weather
+  const weatherMatch = lower.match(/weather\s+(?:in|for|at)\s+([a-z\s,'-]+)/);
+  if (weatherMatch) {
+    return await getWeather(weatherMatch[1].trim());
+  }
+
+  // Wikipedia / factual questions (with Pollinations AI fallback)
+  const factMatch = lower.match(/^(?:who is|who was|what is|what are|tell me about|define)\s+(.+?)[\?.!]*$/);
+  if (factMatch) {
+    const topic = factMatch[1].trim();
+    const summary = await getWikiSummary(topic);
+    if (summary) return summary;
+
+    const aiReply = await askPollinations(`Answer briefly in 2-3 sentences: ${message}`);
+    return aiReply || `I couldn't find anything about ${topic}.`;
+  }
+
+  // General messages / single words -> Pollinations AI
+  const aiReply = await askPollinations(`Answer briefly and clearly in 2-3 sentences: ${message}`);
+  return aiReply || 'I can tell you the time, the date, the weather in a city, or facts. Try "who is Alan Turing".';
 }
 
 app.get('/', (req, res) => {
@@ -102,4 +112,5 @@ if (!process.env.VERCEL) {
   const PORT = process.env.PORT || 5000;
   app.listen(PORT, () => console.log(`Chatbot running at http://localhost:${PORT}`));
 }
+
 module.exports = app;
