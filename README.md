@@ -1,43 +1,49 @@
 # Lantern Voice Assistant 🏮
 
-A voice and text chatbot with a lantern-and-moon interface. Speak or type, and the assistant replies on screen and out loud.
+A voice and text assistant with a lantern-and-moon interface. Speak or type, and it replies on screen and out loud.
 
 ## Features
 
 - Voice input and spoken replies using the Web Speech API
 - Text input as an alternative to the microphone
-- Current weather: “weather in Miami”
+- Current weather: “weather in Nakuru”
 - Wikipedia summaries: “who is Alan Turing”
-- General chat using a local AI model through Ollama
+- Built-in replies for greetings, the time and the date (Nairobi time)
+
+This assistant follows set commands. It is not a general AI chatbot.
 
 ## Tech stack
 
-- Node.js, Express and Socket.IO
+- Node.js and Express (REST API)
 - HTML, CSS and vanilla JavaScript
-- Ollama (`qwen2.5:1.5b`), Open-Meteo and Wikipedia APIs
+- Open-Meteo and Wikipedia APIs (no API keys needed)
 
 ## Project structure
 
 ```
 voice-chatbot/
-├── index.js            # Server and reply logic
-├── views/index.html    # Page markup
+├── index.js          # Server, API route and reply logic
+├── package.json
 └── public/
-    ├── css/style.css   # Lantern theme
-    └── js/script.js    # Speech and chat logic
+    ├── index.html    # Page markup
+    ├── css/style.css # Lantern theme
+    └── js/script.js  # Speech and chat logic
 ```
 
-## Getting started
+## Run locally
 
-You need Node.js 18 or newer and [Ollama](https://ollama.com).
+You need Node.js 18 or newer.
 
 ```bash
 npm install
-ollama pull qwen2.5:1.5b
 node index.js
 ```
 
 Then open http://localhost:5000.
+
+## Deploy
+
+Import the repository into Vercel and click **Deploy**. No environment variables are needed.
 
 ## Browser support
 
@@ -45,7 +51,7 @@ Use Google Chrome for voice input. In Brave, speech recognition can fail with a 
 
 ## Privacy
 
-The AI model runs on your computer. Voice recognition in Chrome may send audio to Google, and weather and Wikipedia questions are sent to those services.
+Voice recognition in Chrome may send audio to Google. Weather and Wikipedia questions are sent to those services.
 
 ## Acknowledgements
 
