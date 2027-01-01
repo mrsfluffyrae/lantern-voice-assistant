@@ -53,8 +53,8 @@ function speak(text) {
 
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'en-GB';
-  u.rate = 0.91;
-  u.pitch = 0.9;
+  u.rate = 0.96;
+u.pitch = 1.0;
 
   if (!selectedVoice) selectedVoice = pickBestVoice();
   if (selectedVoice) {
