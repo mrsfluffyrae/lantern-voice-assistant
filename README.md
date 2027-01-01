@@ -2,30 +2,33 @@
 
 A voice and text assistant with a lantern-and-moon interface. Speak or type, and it replies on screen and out loud.
 
+**Live Demo:** [lantern-voice-assistant.vercel.app](https://lantern-voice-assistant.vercel.app)
+
 ## Features
 
 - Voice input and spoken replies using the Web Speech API
 - Text input as an alternative to the microphone
 - Current weather: “weather in Nakuru”
 - Wikipedia summaries: “who is Alan Turing”
-- Built-in replies for greetings, the time and the date (Nairobi time)
-
-This assistant follows set commands. It is not a general AI chatbot.
+- Built-in replies for greetings, goodbyes, identity, small talk, time and date (Nairobi time), fun facts, and jokes
+- Conversational AI fallback via Pollinations.ai for general questions
 
 ## Tech stack
 
 - Node.js and Express (REST API)
 - HTML, CSS and vanilla JavaScript
-- Open-Meteo and Wikipedia APIs (no API keys needed)
+- Open-Meteo, Wikipedia, and Pollinations.ai APIs (no API keys needed)
 
 ## Project structure
 
-```
+```text
 voice-chatbot/
 ├── index.js          # Server, API route and reply logic
 ├── package.json
+├── vercel.json       # Vercel serverless configuration
+├── views/
+│   └── index.html    # Page markup
 └── public/
-    ├── index.html    # Page markup
     ├── css/style.css # Lantern theme
     └── js/script.js  # Speech and chat logic
 ```
@@ -51,7 +54,7 @@ Use Google Chrome for voice input. In Brave, speech recognition can fail with a 
 
 ## Privacy
 
-Voice recognition in Chrome may send audio to Google. Weather and Wikipedia questions are sent to those services.
+Voice recognition in Chrome may send audio to Google. Weather, Wikipedia, and general fallback questions are sent to Open-Meteo, Wikipedia, and Pollinations.ai respectively.
 
 ## Acknowledgements
 
