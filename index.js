@@ -1,18 +1,13 @@
 const express = require('express');
-const http = require('http');
-const { Server } = require('socket.io');
 const path = require('path');
-
 const app = express();
-const server = http.createServer(app);
-const io = new Server(server, { maxHttpBufferSize: 10_000 });
 
 app.use((req, res, next) => {
   res.set('Content-Security-Policy', "default-src 'self'");
   res.set('X-Content-Type-Options', 'nosniff');
   next();
 });
-app.use(express.static(path.join(__dirname, 'views')));
+app.use(express.json({ limit: '10kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 async function fetchJson(url, options = {}, ms = 8000) {
@@ -39,25 +34,25 @@ async function getWeather(city) {
 async function getWikiSummary(topic) {
   const data = await fetchJson(
     `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(topic)}`,
-    { headers: { 'User-Agent': 'LanternAssistant/1.0 (your-email@example.com)' } }
+    { headers: { 'User-Agent': 'LanternAssistant/1.0 (https://github.com/mrsfluffyrae)' } }
   );
   return data.type === 'disambiguation' ? null : data.extract;
 }
 
-async function askAI(message) {
-  const data = await fetchJson('http://localhost:11434/api/chat', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: 'qwen2.5:1.5b',
-      stream: false,
-      messages: [
-        { role: 'system', content: 'You are a voice assistant. Reply in one to three short sentences of plain text.' },
-        { role: 'user', content: message },
-      ],
-    }),
-  }, 60000);
-  return data.message.content;
+function getLocalReply(message) {
+  const text = message.toLowerCase();
+  const now = new Date();
+  const zone = { timeZone: 'Africa/Nairobi' }; // Vercel servers run on UTC
+
+  if (/^(hi|hello|hey)\b/.test(text)) return 'Hello! How can I help you?';
+  if (/\bwho are you\b/.test(text)) return 'I am your lantern voice assistant.';
+  if (/\btime\b/.test(text) && /\b(what|tell)\b/.test(text)) {
+    return `It is ${now.toLocaleTimeString('en-KE', { ...zone, hour: '2-digit', minute: '2-digit' })} in Nairobi.`;
+  }
+  if (/\b(date|what day)\b/.test(text)) {
+    return `Today is ${now.toLocaleDateString('en-KE', { ...zone, weekday: 'long', day: 'numeric', month: 'long' })}.`;
+  }
+  return null;
 }
 
 async function getBotReply(message) {
@@ -74,38 +69,33 @@ async function getBotReply(message) {
     }
   }
 
-  const wiki = message.match(/^(?:tell me about|who is|who was|wikipedia)\s+(.+?)[?.!]*$/i);
+  const local = getLocalReply(message);
+  if (local) return local;
+
+  const wiki = message.match(/^(?:tell me about|who is|who was|what is|what are|wikipedia)\s+(?:an? |the )?(.+?)[?.!]*$/i);
   if (wiki) {
     try {
       const summary = await getWikiSummary(wiki[1]);
       if (summary) return summary;
     } catch (err) {
-      console.error('Wikipedia:', err.message); // falls back to the AI
+      console.error('Wikipedia:', err.message);
     }
+    return `I couldn't find anything about ${wiki[1]}.`;
   }
 
-  try {
-    return await askAI(message);
-  } catch (err) {
-    console.error('AI:', err.message);
-    return "My AI model isn't responding. Check that Ollama is running.";
-  }
+  return 'I can tell you the time, the date, the weather in a city, or facts. Try "who is Alan Turing".';
 }
 
-io.on('connection', (socket) => {
-  let busy = false;
-  socket.on('chat message', async (text, ack) => {
-    if (typeof ack !== 'function') return;
-    if (typeof text !== 'string' || !text.trim() || text.length > 500) {
-      return ack('Please send a message under 500 characters.');
-    }
-    if (busy) return ack("I'm still working on your last message.");
-    busy = true;
-    ack(await getBotReply(text.trim()));
-    busy = false;
-  });
+app.post('/api/chat', async (req, res) => {
+  const message = req.body?.message;
+  if (typeof message !== 'string' || !message.trim() || message.length > 500) {
+    return res.status(400).json({ reply: 'Please send a message under 500 characters.' });
+  }
+  res.json({ reply: await getBotReply(message.trim()) });
 });
 
-server.listen(5000, '127.0.0.1', () => {
-  console.log('Chatbot running at http://localhost:5000');
-});
+if (!process.env.VERCEL) {
+  const PORT = process.env.PORT || 5000;
+  app.listen(PORT, () => console.log(`Chatbot running at http://localhost:${PORT}`));
+}
+module.exports = app;

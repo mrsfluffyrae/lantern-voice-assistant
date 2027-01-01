@@ -1,4 +1,3 @@
-const socket = io();
 const $ = (id) => document.getElementById(id);
 const talkBtn = $('talk-btn'), btnLabel = $('btn-label'), statusText = $('status-text');
 const orb = $('voice-orb'), userText = $('user-text'), botText = $('bot-text');
@@ -38,36 +37,43 @@ function speak(text) {
   window.speechSynthesis.speak(u);
 }
 
-function send(message) {
-  if (busy) return false;
-  if (!socket.connected) {
-    statusText.textContent = 'Offline';
-    botText.textContent = "I can't reach the server. Is node index.js running?";
-    return false;
-  }
+async function send(message) {
   window.speechSynthesis.cancel();
+  orb.classList.remove('listening');
   userText.textContent = message;
   statusText.textContent = 'Thinking...';
   setBusy(true);
-  socket.timeout(75000).emit('chat message', message, (err, reply) => {
-    setBusy(false);
-    statusText.textContent = 'Ready';
-    botText.textContent = err ? 'That took too long. Please try again.' : reply;
-    speak(botText.textContent);
-  });
-  return true;
+
+  let reply;
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message }),
+      signal: AbortSignal.timeout(35000),
+    });
+    reply = (await res.json()).reply;
+  } catch {
+    reply = "I couldn't reach the server. Please try again.";
+  }
+
+  setBusy(false);
+  statusText.textContent = 'Ready';
+  botText.textContent = reply;
+  speak(reply);
 }
 
 textForm.addEventListener('submit', (e) => {
   e.preventDefault();
   const message = textInput.value.trim();
-  if (!message) return;
+  if (!message || busy) return;
   if (listening) {
     discard = true;
     recognition.abort();
     setListening(false);
   }
-  if (send(message)) textInput.value = '';
+  textInput.value = '';
+  send(message);
 });
 
 if (!recognition) {
